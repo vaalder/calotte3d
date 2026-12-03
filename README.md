@@ -14,9 +14,16 @@ and press `F12` to render what you see.
 
 ### More examples
 
-| Antarctica | Antarctica, other side | Greenland |
-|---|---|---|
-| ![Antarctic ice sheet, present day](docs/ant_exemple.png) | ![Antarctic ice sheet seen from the other side](docs/ant2_exemple.png) | ![Greenland ice sheet, present day](docs/gris.png) |
+<table>
+  <tr>
+    <th>Antarctica</th><th>Antarctica, other side</th><th>Greenland</th>
+  </tr>
+  <tr>
+    <td><img src="docs/ant_exemple.png" width="280" alt="Antarctic ice sheet, present day"></td>
+    <td><img src="docs/ant2_exemple.png" width="280" alt="Antarctic ice sheet seen from the other side"></td>
+    <td><img src="docs/gris.png" width="280" alt="Greenland ice sheet, present day"></td>
+  </tr>
+</table>
 
 ## Installation (Linux)
 
