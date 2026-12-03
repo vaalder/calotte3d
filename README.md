@@ -7,6 +7,11 @@ coloured by surface velocity.
 Pick a NetCDF file and a time step: Blender opens on the scene, you navigate with the mouse
 and press `F12` to render what you see.
 
+![Deglaciation around Dumont d'Urville, 25 000 years ago to present](docs/demo.gif)
+
+*Example: deglaciation around Dumont d'Urville, from 25 000 years ago to present
+(oblique view, and top view with the grounding line in black).*
+
 ## Installation (Linux)
 
 ```bash
