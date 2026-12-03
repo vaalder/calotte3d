@@ -12,6 +12,12 @@ and press `F12` to render what you see.
 *Example: deglaciation around Dumont d'Urville, from 25 000 years ago to present
 (oblique view, and top view with the grounding line in black).*
 
+### More examples
+
+| Antarctica | Antarctica, other side | Greenland |
+|---|---|---|
+| ![Antarctic ice sheet, present day](docs/ant_exemple.png) | ![Antarctic ice sheet seen from the other side](docs/ant2_exemple.png) | ![Greenland ice sheet, present day](docs/gris.png) |
+
 ## Installation (Linux)
 
 ```bash
