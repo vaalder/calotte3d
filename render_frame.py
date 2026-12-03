@@ -36,13 +36,23 @@ ap.add_argument("--crop", type=int, default=10,
                 help="margin (cells) around the max ice extent from --start onwards; -1 = no crop")
 ap.add_argument("--start", type=float, default=-25000, help="first year used by --crop")
 ap.add_argument("--ocean-alpha", type=float, default=0.3, help="ocean opacity")
+ap.add_argument("--rename", nargs="+", default=[], metavar="NAME=FILEVAR",
+                help="variable names of the file, e.g. --rename H=lithk S=usurf Bsoc=topg time=t")
 a = ap.parse_args(argv)
+
+# names used by the script -> names in the NetCDF file (changed with --rename)
+N = {k: k for k in ("time", "x", "y", "lat", "lon", "sealevel", "H", "S", "B", "Bsoc", "Mk")}
+for r in a.rename:
+    k, sep, v = r.partition("=")
+    if not sep or k not in N:
+        sys.exit(f"--rename: expected NAME=FILEVAR with NAME in {', '.join(N)}, got '{r}'")
+    N[k] = v
 
 SC = 1e-5     # 1 Blender unit = 100 km
 HMIN = 1.0    # ice thickness threshold (m)
 SITE = (-66.6628, 140.0014)    # Dumont d'Urville (lat, lon): centre of --zoom
 MERTZ = (-67.67, 144.75)       # Mertz Glacier: edge of --zoom
-GEOM = {"S", "B", "Bsoc", "lat", "lon"}          # used for the geometry, not offered as colours
+GEOM = {N[k] for k in ("S", "B", "Bsoc", "lat", "lon")}   # used for the geometry, not offered as colours
 LOG_VARS = {"Umag", "Uslmag"}                    # log scale by default
 DIVERGING = {"Hdot", "Bm", "Uxbar_maj", "Uybar_maj"}   # symmetric range + RdBu by default
 
@@ -50,8 +60,18 @@ DIVERGING = {"Hdot", "Bm", "Uxbar_maj", "Uybar_maj"}   # symmetric range + RdBu 
 # Data
 # =====================================================================================
 D = netCDF4.Dataset(a.nc)
-TIMES = np.ma.filled(D["time"][:], 0).astype(float)
-lat = np.ma.filled(D["lat"][:], 0); lon = np.ma.filled(D["lon"][:], 0) % 360
+missing = [f"{k} ('{v}')" for k, v in N.items()
+           if v not in D.variables and k not in ("sealevel", "lat", "lon")]
+if missing:
+    sys.exit(f"Variables not found in {a.nc}: {', '.join(missing)}. Use --rename NAME=FILEVAR.")
+TIMES = np.ma.filled(D[N["time"]][:], 0).astype(float)
+ny_, nx_ = D[N["H"]].shape[1:]
+if N["lat"] in D.variables and N["lon"] in D.variables:
+    lat = np.ma.filled(D[N["lat"]][:], 0); lon = np.ma.filled(D[N["lon"]][:], 0) % 360
+elif a.zoom:
+    sys.exit("--zoom needs lat and lon (use --rename lat=... lon=...)")
+else:
+    lat = np.zeros((ny_, nx_))
 def nearest(p):
     dd = (lat - p[0]) ** 2 + ((lon - p[1] % 360) * np.cos(np.radians(p[0]))) ** 2
     return np.unravel_index(np.argmin(dd), dd.shape)
@@ -64,21 +84,21 @@ else:
     j0, j1, i0, i1 = 0, lat.shape[0], 0, lat.shape[1]
 if a.crop >= 0:   # drop strips far from the ice (max extent from --start onwards)
     sel = np.nonzero(TIMES >= a.start - 1)[0]
-    ext = (np.ma.filled(D["H"][sel[0]:, j0:j1, i0:i1], 0) > HMIN).any(0)
+    ext = (np.ma.filled(D[N["H"]][sel[0]:, j0:j1, i0:i1], 0) > HMIN).any(0)
     jj, ii = np.nonzero(ext)
     if jj.size:
         r = a.crop
         j0, j1 = j0 + max(jj.min() - r, 0), j0 + min(jj.max() + r + 1, j1 - j0)
         i0, i1 = i0 + max(ii.min() - r, 0), i0 + min(ii.max() + r + 1, i1 - i0)
 WIN = (slice(j0, j1, a.stride), slice(i0, i1, a.stride))
-x = np.asarray(D["x"][WIN[1]], float); x = (x - x[0]) * SC
-y = np.asarray(D["y"][WIN[0]], float); y = (y - y[0]) * SC
+x = np.asarray(D[N["x"]][WIN[1]], float); x = (x - x[0]) * SC
+y = np.asarray(D[N["y"]][WIN[0]], float); y = (y - y[0]) * SC
 X, Y = np.meshgrid(x, y)
 ny, nx = X.shape
 IDX = np.arange(ny * nx).reshape(ny, nx)
 W, L = x[-1], y[-1]
 
-tdim, ydim, xdim = D["H"].dimensions
+tdim, ydim, xdim = D[N["H"]].dimensions
 VARS = [n for n, v in D.variables.items()
         if v.dimensions == (tdim, ydim, xdim) and n not in GEOM]
 if a.var not in VARS:
@@ -90,10 +110,10 @@ def load(it):
     """Reads every field of one time step on the display window."""
     g = lambda n: np.ma.filled(D[n][(it,) + WIN], np.nan).astype(np.float64)
     f = {n: g(n) for n in VARS}
-    for n in ("H", "S", "B", "Bsoc", "Mk"):
-        f[n] = f[n] if n in f else g(n)
-        f[n] = np.nan_to_num(f[n])
-    f["sl"] = float(np.ma.filled(D["sealevel"][it], 0)) if "sealevel" in D.variables else 0.0
+    for n in ("H", "S", "B", "Bsoc", "Mk"):   # geometry, under the script's own names
+        f[n] = np.nan_to_num(f[N[n]] if N[n] in f else g(N[n]))
+    sl = N["sealevel"]
+    f["sl"] = float(np.ma.filled(D[sl][it], 0)) if sl in D.variables else 0.0
     return f
 
 def time_index(year):

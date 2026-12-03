@@ -97,6 +97,7 @@ The same settings can still be given at start-up, to open Blender directly on a 
 | `--exag` | vertical exaggeration (default 50) |
 | `--no-grounding-line` | hide the grounding line |
 | `--zoom` | block centred on Dumont d'Urville, out to Mertz Glacier |
+| `--rename NAME=FILEVAR …` | variable names of your file, if they differ (see below) |
 
 
 ## Expected data
@@ -113,6 +114,16 @@ Regular grid (x, y in metres) with the variables:
 | `Bsoc` | bedrock elevation (m) |
 | `Mk` | mask: 0 = grounded ice, 1 = otherwise |
 | any other `(time, y, x)` field | can be drawn on the ice surface (`Umag`, `Hdot`, `Tann`, `Bmelt`, …) |
+
+These are the GRISLI names. If your file uses other names (e.g. ISMIP6 / CF conventions), map them with `--rename`:
+
+```bash
+./explore.sh run.nc --rename H=lithk S=usurf B=base Bsoc=topg Mk=mask sealevel=sl
+```
+
+Names that can be renamed: `time`, `x`, `y`, `lat`, `lon`, `sealevel`, `H`, `S`, `B`, `Bsoc`, `Mk`.
+`sealevel` is optional (0 m if absent), `lat` / `lon` are only needed for `--zoom`.
+If a variable is missing, the script stops and says which one.
 
 ## Rendering
 
