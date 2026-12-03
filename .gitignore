@@ -1,0 +1,4 @@
+pylibs/
+*.nc
+*.png
+__pycache__/
