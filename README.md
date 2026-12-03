@@ -1,7 +1,7 @@
 # calotte3d
 
 3D visualisation of ice-sheet simulations (NetCDF output) with **Blender**:
-a cut-away block diagram showing bedrock, ocean and ice (grounded / floating),
+a diagram showing bedrock, ocean and ice (grounded / floating),
 coloured by surface velocity.
 
 Pick a NetCDF file and a time step: Blender opens on the scene, you navigate with the mouse
