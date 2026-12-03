@@ -44,23 +44,26 @@ If Blender is not on your `PATH`: `export BLENDER=/path/to/blender`.
 
 ## Usage
 
-### Explore a time step
-
 ```bash
-./explore.sh --file run.nc --year -12000
-./explore.sh --file run.nc --index 30 --zoom --exag 20
-./explore.sh --file run.nc --cmap viridis --vmin 10 --vmax 1000
+./explore.sh run.nc
+./explore.sh run.nc --zoom --year -12000 --var Hdot
 ```
 
-| Option | Meaning |
+Blender opens with a **"Calotte" side panel** (key `N`), like ncview:
+
+| Panel | Meaning |
 |---|---|
-| `--file` | NetCDF file (required) |
-| `--year` | date in years (the nearest time step is used) |
-| `--index` | raw time-step index, overrides `--year` |
-| `--zoom` | block centred on Dumont d'Urville, out to Mertz Glacier |
-| `--exag` | vertical exaggeration (default 50) |
-| `--cmap` | velocity colour map: `default`, `viridis`, `plasma`, `magma`, `blues` |
-| `--vmin`, `--vmax` | velocity range of the colour bar, in m/yr, log scale (default 1 and 3000) |
+| **Time** | ◀ ▶ buttons, step number (year shown above), Play / Pause |
+| **Variable** | any `(time, y, x)` field of the file, drawn on the ice surface — switching is instant |
+| **Min / Max, Log scale, Auto** | colour-bar range; *Auto* takes the 2–98 % range of the values on the ice |
+| **Colour map** | `default`, `viridis`, `plasma`, `magma`, `blues`, `RdBu` |
+| **Display** | vertical exaggeration, ocean opacity, grounding line on/off |
+
+Each variable gets a sensible default (log scale 1–3000 for velocities, symmetric `RdBu` for `Hdot`, …).
+Changing the time step or the exaggeration rebuilds the geometry (a fraction of a second on a regional grid).
+
+Start-up options: `--year` / `--index` (time step), `--var`, `--vmin`, `--vmax`, `--log` / `--no-log`, `--cmap`,
+`--exag` (default 50), `--zoom` (block centred on Dumont d'Urville, out to Mertz Glacier), `--no-grounding-line`.
 
 In Blender you look through the camera, and navigating moves it:
 
@@ -87,10 +90,10 @@ Regular grid (x, y in metres) with the variables:
 | `S`, `B` | ice surface and ice base elevation (m) |
 | `Bsoc` | bedrock elevation (m) |
 | `Mk` | mask: 0 = grounded ice, 1 = otherwise |
-| `Umag` | surface velocity (m/yr) |
+| any other `(time, y, x)` field | can be drawn on the ice surface (`Umag`, `Hdot`, `Tann`, `Bmelt`, …) |
 
 ## Rendering
 
-- ice coloured by surface velocity on a log scale (floating ice: tinted cyan to stay distinct);
+- ice coloured by the selected variable, grounding line (`Mk` boundary) in black;
 - transparent ocean between the bedrock and sea level (or the ice-shelf base);
 - brown bedrock with a dark line along the cut faces.
