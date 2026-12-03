@@ -1,8 +1,6 @@
-# Builds an ice-sheet simulation (NetCDF) as a 3D block diagram in Blender.
-# Expected NetCDF variables: time, x, y, lat, lon, sealevel, H, S, B, Bsoc, Mk (+ any (time, y, x) field to plot)
 import sys, os, argparse, math
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(os.path.join(HERE, "pylibs"))   # netCDF4 installed by install.sh
+sys.path.append(os.path.join(HERE, "pylibs"))
 import numpy as np
 import netCDF4
 import bpy
@@ -41,7 +39,6 @@ ap.add_argument("--rename", nargs="+", default=[], metavar="NAME=FILEVAR",
                 help="variable names of the file, e.g. --rename H=lithk S=usurf Bsoc=topg time=t")
 a = ap.parse_args(argv)
 
-# names used by the script -> names in the NetCDF file (changed with --rename)
 N = {k: k for k in ("time", "x", "y", "lat", "lon", "sealevel", "H", "S", "B", "Bsoc", "Mk")}
 for r in a.rename:
     k, sep, v = r.partition("=")
@@ -49,17 +46,14 @@ for r in a.rename:
         sys.exit(f"--rename: expected NAME=FILEVAR with NAME in {', '.join(N)}, got '{r}'")
     N[k] = v
 
-SC = 1e-5     # 1 Blender unit = 100 km
-HMIN = 1.0    # ice thickness threshold (m)
-SITE = (-66.6628, 140.0014)    # Dumont d'Urville (lat, lon): centre of --zoom
-MERTZ = (-67.67, 144.75)       # Mertz Glacier: edge of --zoom
-GEOM = {N[k] for k in ("S", "B", "Bsoc", "lat", "lon")}   # used for the geometry, not offered as colours
-LOG_VARS = {"Umag", "Uslmag"}                    # log scale by default
-DIVERGING = {"Hdot", "Bm", "Uxbar_maj", "Uybar_maj"}   # symmetric range + RdBu by default
+SC = 1e-5
+HMIN = 1.0
+SITE = (-66.6628, 140.0014)
+MERTZ = (-67.67, 144.75)
+GEOM = {N[k] for k in ("S", "B", "Bsoc", "lat", "lon")}
+LOG_VARS = {"Umag", "Uslmag"}
+DIVERGING = {"Hdot", "Bm", "Uxbar_maj", "Uybar_maj"}
 
-# =====================================================================================
-# Data
-# =====================================================================================
 D = netCDF4.Dataset(a.nc)
 missing = [f"{k} ('{v}')" for k, v in N.items()
            if v not in D.variables and k not in ("sealevel", "lat", "lon")]
@@ -76,18 +70,18 @@ else:
 def nearest(p):
     dd = (lat - p[0]) ** 2 + ((lon - p[1] % 360) * np.cos(np.radians(p[0]))) ** 2
     return np.unravel_index(np.argmin(dd), dd.shape)
-XF = np.asarray(D[N["x"]][:], float); YF = np.asarray(D[N["y"]][:], float)   # full grid (m)
+XF = np.asarray(D[N["x"]][:], float); YF = np.asarray(D[N["y"]][:], float)
 j0, j1, i0, i1 = 0, ny_, 0, nx_
-if a.center:      # custom zoom: centre (lat, lon) + size in km
+if a.center:
     jc, ic = nearest(a.center)
     sx, sy = (a.size * 2)[:2]
     hx = int(round(sx * 500 / abs(XF[1] - XF[0]))); hy = int(round(sy * 500 / abs(YF[1] - YF[0])))
     j0, j1, i0, i1 = jc - hy, jc + hy + 1, ic - hx, ic + hx + 1
-elif a.zoom:      # preset: Dumont d'Urville, out to Mertz Glacier
+elif a.zoom:
     js, iS = nearest(SITE); jm, im = nearest(MERTZ)
     h = int(np.ceil(np.hypot(jm - js, im - iS))) + a.margin
     j0, j1, i0, i1 = js - h, js + h + 1, iS - h, iS + h + 1
-def to_index(axis, lim):   # grid coordinates (km) -> index range
+def to_index(axis, lim):
     k = sorted(int(np.argmin(np.abs(axis - v * 1000))) for v in lim)
     return k[0], k[1] + 1
 if a.xlim: i0, i1 = to_index(XF, a.xlim)
@@ -96,7 +90,7 @@ j0, j1, i0, i1 = max(j0, 0), min(j1, ny_), max(i0, 0), min(i1, nx_)
 if j1 - j0 < 3 or i1 - i0 < 3:
     sys.exit("The zoom is outside the grid or too small.")
 print(f"window: rows {j0}-{j1}, columns {i0}-{i1}")
-if a.crop >= 0:   # drop strips far from the ice (max extent from --start onwards)
+if a.crop >= 0:
     sel = np.nonzero(TIMES >= a.start - 1)[0]
     ext = (np.ma.filled(D[N["H"]][sel[0]:, j0:j1, i0:i1], 0) > HMIN).any(0)
     jj, ii = np.nonzero(ext)
@@ -124,22 +118,18 @@ def load(it):
     """Reads every field of one time step on the display window."""
     g = lambda n: np.ma.filled(D[n][(it,) + WIN], np.nan).astype(np.float64)
     f = {n: g(n) for n in VARS}
-    for n in ("H", "S", "B", "Bsoc", "Mk"):   # geometry, under the script's own names
+    for n in ("H", "S", "B", "Bsoc", "Mk"):
         f[n] = np.nan_to_num(f[N[n]] if N[n] in f else g(N[n]))
     sl = N["sealevel"]
     f["sl"] = float(np.ma.filled(D[sl][it], 0)) if sl in D.variables else 0.0
     return f
 
 def time_index(year):
-    return len(TIMES) - 1 - int(np.argmin(np.abs(TIMES[::-1] - year)))   # last index if duplicated
+    return len(TIMES) - 1 - int(np.argmin(np.abs(TIMES[::-1] - year)))
 
-# =====================================================================================
-# Colour maps
-# =====================================================================================
-def lin(stops):   # sRGB -> linear for Blender colour ramps
+def lin(stops):
     return [(p, tuple(c ** 2.2 for c in col)) for p, col in stops]
 CMAPS = {
-    # original palette, softened: white -> blue -> purple -> red
     "default": [(p, tuple(0.7 * c + 0.27 for c in col)) for p, col in
                 [(0.0, (0.97, 0.97, 0.98)), (0.35, (0.50, 0.72, 1.00)), (0.60, (0.08, 0.28, 0.95)),
                  (0.80, (0.60, 0.00, 0.75)), (1.0, (0.95, 0.05, 0.05))]],
@@ -180,22 +170,19 @@ def default_style(var, f):
     lo, hi = auto_range(f, var, False)
     return (lo, hi, False, "RdBu" if var in DIVERGING else "viridis")
 
-# =====================================================================================
-# Scene: materials, world, camera (built once)
-# =====================================================================================
 if a.out:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-else:   # interactive: empty the default scene without touching the UI
+else:
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.samples = a.samples
 scene.cycles.use_denoising = True
-scene.cycles.transparent_max_bounces = 64   # avoids black dots (transparent bounces exhausted)
+scene.cycles.transparent_max_bounces = 64
 scene.cycles.max_bounces = 16
 scene.render.resolution_x, scene.render.resolution_y = a.res
 scene.render.resolution_percentage = 100
-scene.view_settings.view_transform = "Standard"   # keeps colours from washing out
+scene.view_settings.view_transform = "Standard"
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
     for dt in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
@@ -219,7 +206,7 @@ def material(name, color, rough=0.5, alpha=1.0, emit=0.0):
     p.inputs["Base Color"].default_value = (*color, 1)
     p.inputs["Roughness"].default_value = rough
     p.inputs["Alpha"].default_value = alpha
-    try: p.inputs["Specular IOR Level"].default_value = 0.2   # fewer reflections
+    try: p.inputs["Specular IOR Level"].default_value = 0.2
     except KeyError: pass
     if emit:
         p.inputs["Emission Color"].default_value = (*color, 1)
@@ -281,7 +268,6 @@ def clear(coll):
         if data is not None and data.users == 0:
             (bpy.data.meshes if isinstance(data, bpy.types.Mesh) else bpy.data.curves).remove(data)
 
-# camera
 tgt = bpy.data.objects.new("target", None); scene.collection.objects.link(tgt)
 tgt.location = (W / 2, L / 2, 0)
 cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
@@ -289,7 +275,7 @@ scene.collection.objects.link(cam); scene.camera = cam
 cam.data.lens = 40
 M_ = max(W, L)
 cam.location = (W / 2 + M_ * 1.05, L / 2 - M_ * 1.45, M_ * 1.15)
-if a.view == "top":   # orthographic camera straight above the block
+if a.view == "top":
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = max(W, L * a.res[0] / a.res[1]) * 1.04
     cam.location = (W / 2, L / 2, 50.0)
@@ -298,12 +284,11 @@ else:
     c = cam.constraints.new("TRACK_TO"); c.target = tgt
     c.track_axis = "TRACK_NEGATIVE_Z"; c.up_axis = "UP_Y"
 
-# light and world
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
 scene.collection.objects.link(sun)
 sun.data.energy = 3.0
-sun.data.color = (1.0, 0.62, 0.38)                             # sunset light
-sun.rotation_euler = (math.radians(80), 0, math.radians(35))  # sun 10 deg above the horizon
+sun.data.color = (1.0, 0.62, 0.38)
+sun.rotation_euler = (math.radians(80), 0, math.radians(35))
 world = bpy.data.worlds.new("world"); scene.world = world
 try: world.use_nodes = True
 except Exception: pass
@@ -321,7 +306,7 @@ BACKGROUNDS = {"grey": ((0.50, 0.53, 0.57), (0.90, 0.91, 0.93)),
                "white": ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0)),
                "night": ((0.01, 0.015, 0.03), (0.06, 0.09, 0.15)),
                "charcoal": ((0.035, 0.035, 0.04), (0.13, 0.13, 0.14))}
-if a.background in BACKGROUNDS:   # background seen by the camera (the sky still lights the scene)
+if a.background in BACKGROUNDS:
     lp = nt.nodes.new("ShaderNodeLightPath"); tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ"); ramp = nt.nodes.new("ShaderNodeValToRGB")
     bg2 = nt.nodes.new("ShaderNodeBackground"); mix = nt.nodes.new("ShaderNodeMixShader")
@@ -334,9 +319,6 @@ if a.background in BACKGROUNDS:   # background seen by the camera (the sky still
     nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
     nt.links.new(mix.outputs[0], nt.nodes["World Output"].inputs["Surface"])
 
-# =====================================================================================
-# Geometry (rebuilt when the time step or the exaggeration changes)
-# =====================================================================================
 def block(name, top, bot, mat, exag, bottom=True, cliff=False):
     """Closed volume between bot and top; zero-thickness cells are dropped.
     cliff=True: only cells thick at all 4 corners are kept, edges become vertical walls."""
@@ -353,11 +335,11 @@ def block(name, top, bot, mat, exag, bottom=True, cliff=False):
     faces = [q, q[:, ::-1] + n] if bottom else [q]
     def wall(a0, a1):
         faces.append(np.stack([a0, a1, a1 + n, a0 + n], -1))
-    if cliff:   # walls on every edge bordering the kept area
+    if cliff:
         kp = np.pad(keep, 1)
         j, i = np.nonzero(kp[:-1, 1:-1] ^ kp[1:, 1:-1]); wall(IDX[j, i], IDX[j, i + 1])
         j, i = np.nonzero(kp[1:-1, :-1] ^ kp[1:-1, 1:]); wall(IDX[j, i], IDX[j + 1, i])
-    else:       # walls on the 4 sides of the domain only
+    else:
         for line in (np.s_[0, :], np.s_[-1, :], np.s_[:, 0], np.s_[:, -1]):
             li, lt = IDX[line], th[line]
             k = lt[:-1] | lt[1:]
@@ -386,7 +368,7 @@ def grounding_segments(Mk, top, exag):
     zc = np.maximum.reduce([top[:-1, :-1], top[:-1, 1:], top[1:, 1:], top[1:, :-1]]) * exag * SC + 0.01
     xm = (X[:-1, :-1] + X[:-1, 1:]) / 2; ym = (Y[:-1, :-1] + Y[1:, :-1]) / 2
     x0, x1, y0, y1 = X[:-1, :-1], X[:-1, 1:], Y[:-1, :-1], Y[1:, :-1]
-    E = [(xm, y0), (x1, ym), (xm, y1), (x0, ym)]   # bottom, right, top, left edge midpoints
+    E = [(xm, y0), (x1, ym), (xm, y1), (x0, ym)]
     TABLE = {1: [(3, 0)], 2: [(0, 1)], 3: [(3, 1)], 4: [(1, 2)], 5: [(3, 0), (1, 2)], 6: [(0, 2)],
              7: [(3, 2)], 8: [(2, 3)], 9: [(0, 2)], 10: [(0, 1), (2, 3)], 11: [(1, 2)], 12: [(1, 3)],
              13: [(0, 1)], 14: [(0, 3)]}
@@ -414,9 +396,9 @@ def build_geometry(it, exag, show_gl):
     wat_top = np.where(floating, ice_bot - 10.0, np.where(grounded, Bsoc, np.maximum(sl, Bsoc)))
     floor = np.nanmin(Bsoc) - 500.0
     block("bedrock", Bsoc, np.full_like(Bsoc, floor), M_ROCK, exag)
-    block("ocean", wat_top, Bsoc, M_WATER, exag, bottom=False)          # no bottom face: less milky
+    block("ocean", wat_top, Bsoc, M_WATER, exag, bottom=False)
     og = block("ice", ice_top, ice_bot, M_ICE, exag, cliff=True)
-    for n in VARS:   # every plottable field stored on the ice: switching variable is instantaneous
+    for n in VARS:
         v = np.nan_to_num(f[n]).ravel().astype(np.float32)
         og.data.attributes.new("v_" + n, "FLOAT", "POINT").data.foreach_set("value", np.concatenate([v, v]))
     zb = Bsoc * exag * SC; o = 0.004
@@ -429,9 +411,6 @@ def build_geometry(it, exag, show_gl):
         gl.hide_viewport = gl.hide_render = not show_gl
     print(f"year {TIMES[it]:.0f}  sea level {sl:.1f} m  grounded {grounded.sum()}  floating {floating.sum()} cells")
 
-# =====================================================================================
-# Colours and overlay (year, colour bar) — cheap, updated on every change
-# =====================================================================================
 DIST = 5.0
 HW = DIST * 18 / cam.data.lens; HH = HW * a.res[1] / a.res[0]
 
@@ -478,9 +457,6 @@ def update_colour(var, vmin, vmax, log, cmap):
     quad("legend_box", lx0 - 2 * p, lx1 + 2 * p, ly - lh * 1.4 - p * 1.2, ly + lh * 1.5 + HH * 0.055 + p,
          -DIST - 0.01, M_BOX)
 
-# =====================================================================================
-# First build
-# =====================================================================================
 it0 = a.index % len(TIMES) if a.index is not None else time_index(a.year)
 build_geometry(it0, a.exag, a.grounding_line)
 d_vmin, d_vmax, d_log, d_cmap = default_style(a.var, STATE["f"])
@@ -491,13 +467,13 @@ START = dict(var=a.var,
              cmap=a.cmap if a.cmap in CMAPS else d_cmap)
 update_colour(**START)
 
-if a.out:   # ---------------- render one image and stop ----------------
+if a.out:
     scene.render.filepath = a.out
     bpy.ops.render.render(write_still=True)
     print("written:", a.out)
 
-else:       # ---------------- interactive: ncview-like side panel ----------------
-    BUSY = [False]   # blocks update callbacks while several properties are set at once
+else:
+    BUSY = [False]
     PLAY = [False]
 
     def props(ctx=None):
@@ -596,7 +572,6 @@ else:       # ---------------- interactive: ncview-like side panel -------------
     p.ocean_alpha, p.grounding_line = a.ocean_alpha, a.grounding_line
     BUSY[0] = False
 
-    # navigable view through the camera: F12 renders exactly what you see
     bpy.context.view_layer.update()
     mw = cam.matrix_world.copy()
     cam.constraints.clear()
@@ -608,8 +583,8 @@ else:       # ---------------- interactive: ncview-like side panel -------------
             sp.clip_start, sp.clip_end = 0.01, 1000.0
             sp.region_3d.view_perspective = "CAMERA"
             sp.lock_camera = True
-            sp.show_region_ui = True      # open the side panel
-    def select_tab():                     # select the "Calotte" tab once the UI is drawn
+            sp.show_region_ui = True
+    def select_tab():
         for win in bpy.context.window_manager.windows:
             for area in win.screen.areas:
                 if area.type == "VIEW_3D":
