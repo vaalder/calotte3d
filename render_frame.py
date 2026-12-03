@@ -1,6 +1,4 @@
 # Builds (and renders) one time step of an ice-sheet simulation as a 3D block diagram in Blender.
-#   Render an image : blender -b -P render_frame.py -- --nc run.nc --year 0 --out img.png
-#   Interactive     : blender    -P render_frame.py -- --nc run.nc --year 0
 # Expected NetCDF variables: time, x, y, lat, lon, sealevel, H, S, B, Bsoc, Mk, Umag
 import sys, os, argparse, math
 HERE = os.path.dirname(os.path.abspath(__file__))
