@@ -85,6 +85,8 @@ The same settings can still be given at start-up, to open Blender directly on a 
 ```bash
 ./explore.sh run.nc --year -12000 --var Hdot
 ./explore.sh run.nc --zoom --var Umag --vmin 10 --vmax 1000 --cmap viridis
+./explore.sh run.nc --center -66.66 140.0 --size 800 400      # 800 × 400 km block around a point
+./explore.sh run.nc --xlim 1400 1700 --ylim 500 800           # same, in grid coordinates (km)
 ```
 
 | Option | Meaning |
@@ -96,7 +98,10 @@ The same settings can still be given at start-up, to open Blender directly on a 
 | `--cmap` | colour map |
 | `--exag` | vertical exaggeration (default 50) |
 | `--no-grounding-line` | hide the grounding line |
-| `--zoom` | block centred on Dumont d'Urville, out to Mertz Glacier |
+| `--center LAT LON` | zoom on a point (needs `lat` / `lon` in the file) … |
+| `--size KM [KM]` | … with this size in km: one value = square, two = width × height (default 500) |
+| `--xlim XMIN XMAX`, `--ylim YMIN YMAX` | zoom in grid coordinates (km), e.g. read from ncview |
+| `--zoom` | preset: block centred on Dumont d'Urville, out to Mertz Glacier |
 | `--rename NAME=FILEVAR …` | variable names of your file, if they differ (see below) |
 
 

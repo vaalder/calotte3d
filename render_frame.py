@@ -31,6 +31,11 @@ ap.add_argument("--stride", type=int, default=1, help="keep one grid point out o
 ap.add_argument("--background", default="charcoal", choices=["charcoal", "grey", "white", "night", "sky"])
 ap.add_argument("--view", default="oblique", choices=["oblique", "top"])
 ap.add_argument("--zoom", action="store_true", help="block centred on Dumont d'Urville, out to Mertz Glacier")
+ap.add_argument("--center", type=float, nargs=2, metavar=("LAT", "LON"), help="centre of a custom zoom")
+ap.add_argument("--size", type=float, nargs="+", default=[500.0], metavar="KM",
+                help="size of the --center zoom in km: one value (square) or two (width height)")
+ap.add_argument("--xlim", type=float, nargs=2, metavar=("XMIN", "XMAX"), help="zoom in grid coordinates (km)")
+ap.add_argument("--ylim", type=float, nargs=2, metavar=("YMIN", "YMAX"), help="zoom in grid coordinates (km)")
 ap.add_argument("--margin", type=int, default=5, help="grid cells added beyond Mertz Glacier (--zoom)")
 ap.add_argument("--crop", type=int, default=10,
                 help="margin (cells) around the max ice extent from --start onwards; -1 = no crop")
@@ -68,20 +73,33 @@ TIMES = np.ma.filled(D[N["time"]][:], 0).astype(float)
 ny_, nx_ = D[N["H"]].shape[1:]
 if N["lat"] in D.variables and N["lon"] in D.variables:
     lat = np.ma.filled(D[N["lat"]][:], 0); lon = np.ma.filled(D[N["lon"]][:], 0) % 360
-elif a.zoom:
-    sys.exit("--zoom needs lat and lon (use --rename lat=... lon=...)")
+elif a.zoom or a.center:
+    sys.exit("--zoom / --center need lat and lon (use --rename lat=... lon=...)")
 else:
     lat = np.zeros((ny_, nx_))
 def nearest(p):
     dd = (lat - p[0]) ** 2 + ((lon - p[1] % 360) * np.cos(np.radians(p[0]))) ** 2
     return np.unravel_index(np.argmin(dd), dd.shape)
-if a.zoom:
+XF = np.asarray(D[N["x"]][:], float); YF = np.asarray(D[N["y"]][:], float)   # full grid (m)
+j0, j1, i0, i1 = 0, ny_, 0, nx_
+if a.center:      # custom zoom: centre (lat, lon) + size in km
+    jc, ic = nearest(a.center)
+    sx, sy = (a.size * 2)[:2]
+    hx = int(round(sx * 500 / abs(XF[1] - XF[0]))); hy = int(round(sy * 500 / abs(YF[1] - YF[0])))
+    j0, j1, i0, i1 = jc - hy, jc + hy + 1, ic - hx, ic + hx + 1
+elif a.zoom:      # preset: Dumont d'Urville, out to Mertz Glacier
     js, iS = nearest(SITE); jm, im = nearest(MERTZ)
     h = int(np.ceil(np.hypot(jm - js, im - iS))) + a.margin
-    j0, j1 = max(js - h, 0), min(js + h + 1, lat.shape[0])
-    i0, i1 = max(iS - h, 0), min(iS + h + 1, lat.shape[1])
-else:
-    j0, j1, i0, i1 = 0, lat.shape[0], 0, lat.shape[1]
+    j0, j1, i0, i1 = js - h, js + h + 1, iS - h, iS + h + 1
+def to_index(axis, lim):   # grid coordinates (km) -> index range
+    k = sorted(int(np.argmin(np.abs(axis - v * 1000))) for v in lim)
+    return k[0], k[1] + 1
+if a.xlim: i0, i1 = to_index(XF, a.xlim)
+if a.ylim: j0, j1 = to_index(YF, a.ylim)
+j0, j1, i0, i1 = max(j0, 0), min(j1, ny_), max(i0, 0), min(i1, nx_)
+if j1 - j0 < 3 or i1 - i0 < 3:
+    sys.exit("The zoom is outside the grid or too small.")
+print(f"window: rows {j0}-{j1}, columns {i0}-{i1}")
 if a.crop >= 0:   # drop strips far from the ice (max extent from --start onwards)
     sel = np.nonzero(TIMES >= a.start - 1)[0]
     ext = (np.ma.filled(D[N["H"]][sel[0]:, j0:j1, i0:i1], 0) > HMIN).any(0)
