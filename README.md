@@ -51,6 +51,8 @@ If Blender is not on your `PATH`: `export BLENDER=/path/to/blender`.
 
 Blender opens with a **"Calotte" side panel** (key `N`), like ncview:
 
+<img src="docs/panel.webp" width="800" alt="Blender window with the Calotte side panel">
+
 | Panel | Meaning |
 |---|---|
 | **Time** | ◀ ▶ buttons, step number (year shown above), Play / Pause |
