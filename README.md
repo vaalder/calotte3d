@@ -48,6 +48,13 @@ If Blender is not on your `PATH`: `export BLENDER=/path/to/blender`.
 ./explore.sh run.nc
 ```
 
+To try it straight away, the repository includes a small example file
+(Antarctica, 381 × 381 grid at 16 km, one time step, 5 MB):
+
+```bash
+./explore.sh antarctica_example.nc
+```
+
 ### The "Calotte" panel
 
 Blender opens with the **"Calotte" side panel** (key `N` to show / hide it).

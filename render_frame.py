@@ -1,8 +1,4 @@
 # Builds an ice-sheet simulation (NetCDF) as a 3D block diagram in Blender.
-#   Interactive (ncview-like side panel, key N, tab "Calotte"):
-#       blender -P render_frame.py -- --nc run.nc
-#   Render one image:
-#       blender -b -P render_frame.py -- --nc run.nc --year 0 --var Umag --out img.png
 # Expected NetCDF variables: time, x, y, lat, lon, sealevel, H, S, B, Bsoc, Mk (+ any (time, y, x) field to plot)
 import sys, os, argparse, math
 HERE = os.path.dirname(os.path.abspath(__file__))
