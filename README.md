@@ -46,16 +46,6 @@ In Blender you look through the camera, and navigating moves it:
 | real-time render in the viewport | `Z` → Rendered |
 | change the exaggeration on the fly | `A`, then `S` `Z` factor, `Enter` |
 
-### Advanced
-
-`explore.sh` runs `render_frame.py` inside Blender. The script can also be called directly, with more options
-(`--view top` for a map view with the grounding line, `--background {charcoal,grey,white,night,sky}`,
-`--ocean-alpha`, `--stride`, …):
-
-```bash
-blender -P render_frame.py -- --nc run.nc --year 0 --view top
-blender -b -P render_frame.py -- --help
-```
 
 ## Expected data
 
