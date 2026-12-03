@@ -26,17 +26,17 @@ ap.add_argument("--margin", type=int, default=5, help="grid cells added beyond M
 ap.add_argument("--crop", type=int, default=10,
                 help="margin (cells) around the max ice extent from --start onwards; -1 = no crop")
 ap.add_argument("--start", type=float, default=-25000, help="first year of the movie (used by --crop)")
-ap.add_argument("--focus-site", action="store_true", help="camera close up on Dumont d'Urville")
-ap.add_argument("--cam-dist", type=float, default=0.6, help="relative camera distance (--focus-site)")
 ap.add_argument("--ocean-alpha", type=float, default=0.3, help="ocean opacity")
+ap.add_argument("--cmap", default="default", choices=["default", "viridis", "plasma", "magma", "blues"],
+                help="colour map of the surface velocity")
+ap.add_argument("--vmin", type=float, default=1.0, help="velocity at the bottom of the colour bar (m/yr, log scale)")
+ap.add_argument("--vmax", type=float, default=3000.0, help="velocity at the top of the colour bar (m/yr, log scale)")
 a = ap.parse_args(argv)
 
 SC = 1e-5     # 1 Blender unit = 100 km
 HMIN = 1.0    # ice thickness threshold (m)
-ORANGE = (0.85, 0.20, 0.0)
-SITE = (-66.6628, 140.0014)    # Dumont d'Urville (lat, lon)
-SITE_NAME = "Dumont d'Urville"
-MERTZ = (-67.67, 144.75)       # Mertz Glacier
+SITE = (-66.6628, 140.0014)    # Dumont d'Urville (lat, lon): centre of --zoom
+MERTZ = (-67.67, 144.75)       # Mertz Glacier: edge of --zoom
 
 # ---------- data ----------
 d = netCDF4.Dataset(a.nc)
@@ -51,7 +51,6 @@ def nearest(p):
     dd = (lat - p[0]) ** 2 + ((lon - p[1] % 360) * np.cos(np.radians(p[0]))) ** 2
     return np.unravel_index(np.argmin(dd), dd.shape)
 js, iS = nearest(SITE)
-site_ok = abs(lat[js, iS] - SITE[0]) < 0.2 and abs(lon[js, iS] - SITE[1]) < 0.5   # site inside the grid?
 if a.zoom:
     jm, im = nearest(MERTZ)
     h = int(np.ceil(np.hypot(jm - js, im - iS))) + a.margin
@@ -72,7 +71,7 @@ js, iS = (js - j0) // a.stride, (iS - i0) // a.stride
 def get(n):
     return np.ma.filled(d[n][it, j0:j1:a.stride, i0:i1:a.stride], 0).astype(np.float64)
 H, S, B, Bsoc, Mk, Umag = (get(n) for n in ("H", "S", "B", "Bsoc", "Mk", "Umag"))
-VMIN, VMAX = 1.0, 3000.0   # m/yr, log scale
+VMIN, VMAX = a.vmin, a.vmax   # m/yr, log scale
 vel = (np.log10(np.clip(Umag, VMIN, VMAX)) - np.log10(VMIN)) / (np.log10(VMAX) - np.log10(VMIN))
 sl = float(np.ma.filled(d["sealevel"][it], 0))
 x = np.asarray(d["x"][i0:i1:a.stride], float); x = (x - x[0]) * SC
@@ -162,6 +161,19 @@ STOPS_GROUNDED = [(0.0, (0.97, 0.97, 0.98)), (0.35, (0.50, 0.72, 1.00)), (0.60, 
                   (0.80, (0.60, 0.00, 0.75)), (1.0, (0.95, 0.05, 0.05))]
 STOPS_FLOATING = [(0.0, (0.80, 0.95, 0.97)), (0.35, (0.35, 0.85, 0.95)), (0.60, (0.00, 0.55, 0.80)),
                   (0.80, (0.45, 0.20, 0.75)), (1.0, (0.90, 0.15, 0.30))]
+CMAPS = {   # sRGB stops of usual colour maps
+    "viridis": [(0.0, (0.267, 0.005, 0.329)), (0.25, (0.229, 0.322, 0.546)), (0.5, (0.128, 0.567, 0.551)),
+                (0.75, (0.369, 0.789, 0.383)), (1.0, (0.993, 0.906, 0.144))],
+    "plasma": [(0.0, (0.050, 0.030, 0.528)), (0.25, (0.494, 0.012, 0.658)), (0.5, (0.798, 0.280, 0.470)),
+               (0.75, (0.973, 0.585, 0.254)), (1.0, (0.940, 0.975, 0.131))],
+    "magma": [(0.0, (0.001, 0.000, 0.014)), (0.25, (0.316, 0.071, 0.485)), (0.5, (0.716, 0.215, 0.475)),
+              (0.75, (0.987, 0.535, 0.382)), (1.0, (0.987, 0.991, 0.750))],
+    "blues": [(0.0, (0.969, 0.984, 1.000)), (0.5, (0.420, 0.682, 0.839)), (1.0, (0.031, 0.188, 0.420))],
+}
+if a.cmap in CMAPS:   # same map for grounded ice; floating ice slightly tinted cyan to stay distinct
+    STOPS_GROUNDED = [(p, tuple(c ** 2.2 for c in col)) for p, col in CMAPS[a.cmap]]   # sRGB -> linear
+    STOPS_FLOATING = [(p, tuple(0.75 * c + 0.25 * t for c, t in zip(col, (0.3, 0.8, 0.9))))
+                      for p, col in STOPS_GROUNDED]
 LIGHT_BG = a.background in ("grey", "white")
 M_GROUND = velocity_material("grounded_ice", STOPS_GROUNDED, 0.8)
 M_FLOAT = velocity_material("floating_ice", STOPS_FLOATING, 0.7)
@@ -229,17 +241,6 @@ def curve(name, polylines, radius, mat):
     cu.materials.append(mat)
     ob = bpy.data.objects.new(name, cu); scene.collection.objects.link(ob)
 
-# small pin on the site (if it is inside the block)
-if site_ok and 0 <= js < ny and 0 <= iS < nx:
-    s = x[-1] * 0.012                      # pin scale
-    cx, cy = X[js, iS], Y[js, iS]
-    cz = max(ice_top[js, iS], sl) * a.exag * SC
-    bpy.ops.mesh.primitive_cylinder_add(radius=s * 0.12, depth=s * 5, location=(cx, cy, cz + s * 2.5))
-    bpy.context.object.data.materials.append(material("pin_stem", (0.15, 0.15, 0.15), 0.4))
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=s * 0.9, location=(cx, cy, cz + s * 5.4))
-    bpy.ops.object.shade_smooth()
-    bpy.context.object.data.materials.append(material("pin_head", ORANGE, 0.3))
-
 # dark line along the top of the bedrock on the 4 cut faces
 zb = Bsoc * a.exag * SC; o = 0.004
 curve("bedrock_line", [
@@ -255,13 +256,9 @@ cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
 scene.collection.objects.link(cam); scene.camera = cam
 cam.data.lens = 40
 cam.location = (W * 1.5, -L * 1.1, W * 0.95)
-if a.zoom and not a.focus_site:   # whole block, distance from the largest dimension
+if a.zoom:   # whole block, distance from the largest dimension
     M = max(W, L)
     cam.location = (W / 2 + M * 1.05, L / 2 - M * 1.45, M * 1.15)
-if a.zoom and a.focus_site:       # close-up aimed at the site
-    tgt.location = (X[js, iS], Y[js, iS], max(ice_top[js, iS], sl) * a.exag * SC)
-    off = np.array([W * 1.0, -L * 1.6, W * 0.95]) * a.cam_dist
-    cam.location = tuple(np.array(tgt.location) + off)
 if a.view == "top":   # orthographic camera straight above the block
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = max(W, L * a.res[0] / a.res[1]) * 1.04
@@ -343,16 +340,19 @@ me = bpy.data.meshes.new("legend_bar")
 me.from_pydata([(lx0, ly, -dist), (lx1, ly, -dist), (lx1, ly + lh, -dist), (lx0, ly + lh, -dist)], [], [(0, 1, 2, 3)])
 me.materials.append(M_LEG)
 bar = bpy.data.objects.new("legend_bar", me); scene.collection.objects.link(bar); bar.parent = cam
-for v in (1, 10, 100, 1000):
+for k in range(int(np.ceil(np.log10(VMIN))), int(np.floor(np.log10(VMAX))) + 1):   # one tick per decade
+    v = 10.0 ** k
     f = np.log10(v / VMIN) / np.log10(VMAX / VMIN)
-    label(str(v), lx0 + f * (lx1 - lx0), ly - lh * 1.4, hh * 0.05)
+    label(f"{v:g}", lx0 + f * (lx1 - lx0), ly - lh * 1.4, hh * 0.05)
 label("Surface velocity (m/yr)", (lx0 + lx1) / 2, ly + lh * 1.5, hh * 0.055)
-if site_ok:   # orange dot + site name, below the legend
-    bpy.ops.mesh.primitive_circle_add(vertices=24, radius=hh * 0.022, fill_type="NGON",
-                                      location=(lx0 + hh * 0.022, ly - lh * 3.2, -dist))
-    dot = bpy.context.object; dot.parent = cam
-    dot.data.materials.append(material("site_dot", ORANGE, emit=1.0))
-    label(SITE_NAME, lx0 + hh * 0.07, ly - lh * 3.2 - hh * 0.018, hh * 0.05, align="LEFT")
+# semi-transparent dark box behind the legend
+p = hh * 0.04
+bx0, bx1, by0, by1 = lx0 - 2 * p, lx1 + 2 * p, ly - lh * 1.4 - p * 1.2, ly + lh * 1.5 + hh * 0.055 + p
+me = bpy.data.meshes.new("legend_box")
+me.from_pydata([(bx0, by0, -dist - 0.01), (bx1, by0, -dist - 0.01), (bx1, by1, -dist - 0.01),
+                (bx0, by1, -dist - 0.01)], [], [(0, 1, 2, 3)])
+me.materials.append(material("legend_box", (0.0, 0.0, 0.0) if not LIGHT_BG else (1, 1, 1), 1.0, alpha=0.55))
+box = bpy.data.objects.new("legend_box", me); scene.collection.objects.link(box); box.parent = cam
 
 if a.view == "top":   # no text or legend on the top view
     for o in [o for o in scene.objects if o.parent == cam]:

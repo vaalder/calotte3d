@@ -30,6 +30,7 @@ If Blender is not on your `PATH`: `export BLENDER=/path/to/blender`.
 ```bash
 ./explore.sh --file run.nc --year -12000
 ./explore.sh --file run.nc --index 30 --zoom --exag 20
+./explore.sh --file run.nc --cmap viridis --vmin 10 --vmax 1000
 ```
 
 | Option | Meaning |
@@ -39,6 +40,8 @@ If Blender is not on your `PATH`: `export BLENDER=/path/to/blender`.
 | `--index` | raw time-step index, overrides `--year` |
 | `--zoom` | block centred on Dumont d'Urville, out to Mertz Glacier |
 | `--exag` | vertical exaggeration (default 50) |
+| `--cmap` | velocity colour map: `default`, `viridis`, `plasma`, `magma`, `blues` |
+| `--vmin`, `--vmax` | velocity range of the colour bar, in m/yr, log scale (default 1 and 3000) |
 
 In Blender you look through the camera, and navigating moves it:
 
@@ -65,12 +68,10 @@ Regular grid (x, y in metres) with the variables:
 | `S`, `B` | ice surface and ice base elevation (m) |
 | `Bsoc` | bedrock elevation (m) |
 | `Mk` | mask: 0 = grounded ice, 1 = otherwise |
-| `Umag` | surface velocity (m/yr), log scale 1–3000 |
+| `Umag` | surface velocity (m/yr) |
 
 ## Rendering
 
-- ice coloured by surface velocity (floating ice: a more cyan palette);
+- ice coloured by surface velocity on a log scale (floating ice: tinted cyan to stay distinct);
 - transparent ocean between the bedrock and sea level (or the ice-shelf base);
-- brown bedrock with a dark line along the cut faces;
-- top view: grounding line (`Mk` boundary) in black;
-- orange pin on Dumont d'Urville when the site lies inside the grid.
+- brown bedrock with a dark line along the cut faces.
