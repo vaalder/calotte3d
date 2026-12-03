@@ -1,10 +1,10 @@
 # calotte3d
 
 3D visualisation of ice-sheet simulations (NetCDF output) with **Blender**:
-a diagram showing bedrock, ocean and ice (grounded / floating),
-coloured by surface velocity.
+a block diagram showing bedrock, ocean and ice, coloured by any field of the file.
 
-Pick a NetCDF file and a time step: Blender opens on the scene, you navigate with the mouse
+Open a NetCDF file and **everything is driven from the "Calotte" side panel**, like ncview:
+pick the variable, the time step, the colour range and colour map, then navigate with the mouse
 and press `F12` to render what you see.
 
 ### Examples
@@ -46,10 +46,12 @@ If Blender is not on your `PATH`: `export BLENDER=/path/to/blender`.
 
 ```bash
 ./explore.sh run.nc
-./explore.sh run.nc --zoom --year -12000 --var Hdot
 ```
 
-Blender opens with a **"Calotte" side panel** (key `N`), like ncview:
+### The "Calotte" panel
+
+Blender opens with the **"Calotte" side panel** (key `N` to show / hide it).
+Everything is set there, no need to restart Blender:
 
 <img src="docs/panel.webp" width="800" alt="Blender window with the Calotte side panel">
 
@@ -64,10 +66,9 @@ Blender opens with a **"Calotte" side panel** (key `N`), like ncview:
 Each variable gets a sensible default (log scale 1–3000 for velocities, symmetric `RdBu` for `Hdot`, …).
 Changing the time step or the exaggeration rebuilds the geometry (a fraction of a second on a regional grid).
 
-Start-up options: `--year` / `--index` (time step), `--var`, `--vmin`, `--vmax`, `--log` / `--no-log`, `--cmap`,
-`--exag` (default 50), `--zoom` (block centred on Dumont d'Urville, out to Mertz Glacier), `--no-grounding-line`.
+### Navigation
 
-In Blender you look through the camera, and navigating moves it:
+You look through the camera, and navigating moves it:
 
 | Action | Control |
 |---|---|
@@ -76,7 +77,26 @@ In Blender you look through the camera, and navigating moves it:
 | zoom | mouse wheel |
 | final render of what you see | `F12` (then `Alt+S` to save) |
 | real-time render in the viewport | `Z` → Rendered |
-| change the exaggeration on the fly | `A`, then `S` `Z` factor, `Enter` |
+
+### Command-line options
+
+The same settings can still be given at start-up, to open Blender directly on a given view:
+
+```bash
+./explore.sh run.nc --year -12000 --var Hdot
+./explore.sh run.nc --zoom --var Umag --vmin 10 --vmax 1000 --cmap viridis
+```
+
+| Option | Meaning |
+|---|---|
+| `--year`, `--index` | time step, as a date in years or as a raw index |
+| `--var` | variable drawn on the ice |
+| `--vmin`, `--vmax` | colour-bar range |
+| `--log`, `--no-log` | log or linear colour scale |
+| `--cmap` | colour map |
+| `--exag` | vertical exaggeration (default 50) |
+| `--no-grounding-line` | hide the grounding line |
+| `--zoom` | block centred on Dumont d'Urville, out to Mertz Glacier |
 
 
 ## Expected data
