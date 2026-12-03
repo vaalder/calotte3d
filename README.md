@@ -11,7 +11,7 @@ and press `F12` to render what you see.
 
 ```bash
 sudo snap install blender --classic     # or Blender from blender.org
-git clone <repository-url> calotte3d && cd calotte3d
+git clone https://github.com/vaalder/calotte3d.git calotte3d && cd calotte3d
 chmod +x *.sh
 ./install.sh                            # installs netCDF4 for Blender's Python (into ./pylibs)
 ```
