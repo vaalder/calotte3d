@@ -1440,9 +1440,8 @@ else:
             (ar for ar in ctx.screen.areas if ar.type == "VIEW_3D"), None)
         return area, area.spaces.active.region_3d if area else None
 
-    class CALOTTE_OT_crop(bpy.types.Operator):
-        """Top view of the block: draw a rectangle with the left mouse button to keep only that part"""
-        bl_idname = "calotte.crop"; bl_label = "Crop"
+    class CropTool:
+        """Shared mouse tool of the crop and the section (not registered itself)."""
         status = "Crop: drag a rectangle with the left button   |   Esc / right click: cancel"
 
         def shape(self):
@@ -1507,7 +1506,11 @@ else:
                 return self.done(ctx, a0, a1)
             return {"RUNNING_MODAL"}
 
-    class CALOTTE_OT_section(CALOTTE_OT_crop):
+    class CALOTTE_OT_crop(CropTool, bpy.types.Operator):
+        """Top view of the block: draw a rectangle with the left mouse button to keep only that part"""
+        bl_idname = "calotte.crop"; bl_label = "Crop"
+
+    class CALOTTE_OT_section(CropTool, bpy.types.Operator):
         """Top view of the block: click the points of a line (two or more, for an angle); the block is cut
         vertically along it and the side facing the camera is removed"""
         bl_idname = "calotte.section"; bl_label = "Section"
